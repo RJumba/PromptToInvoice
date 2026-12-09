@@ -12,9 +12,7 @@ businessProfileRouter.use(requireAuth);
 
 // multer setup
 const storage = multer.diskStorage({
-    destination: (req, file, cb) =>{
-        cb(null,path.join(process.cwd(),"uploads"));
-    },
+    destination: path.join(process.cwd(), "uploads"),
     filename:(req, file, cb)=>{
        const unique = Date.now() + "-" + Math.round(Math.random() * 1e9);
        const ext = path.extname(file.originalname);

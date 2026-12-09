@@ -105,13 +105,13 @@ export async function updateBusinessProfile(req,res){
     else if (body.gst !== undefined) update.taxId = body.gst; // Support legacy GST field
 
     if (fileUrls.logoUrl) update.logoUrl = fileUrls.logoUrl;
-    else if (body.logoUrl !== undefined) update.logoUrl = body.logoUrl;
+    else if (body.logoUrl !== undefined) update.logoUrl = body.logoUrl || null;
 
     if (fileUrls.stampUrl) update.stampUrl = fileUrls.stampUrl;
-    else if (body.stampUrl !== undefined) update.stampUrl = body.stampUrl;
+    else if (body.stampUrl !== undefined) update.stampUrl = body.stampUrl || null;
 
     if (fileUrls.signatureUrl) update.signatureUrl = fileUrls.signatureUrl;
-    else if (body.signatureUrl !== undefined) update.signatureUrl = body.signatureUrl;
+    else if (body.signatureUrl !== undefined) update.signatureUrl = body.signatureUrl || null;
 
     if (body.signatureOwnerName !== undefined) update.signatureOwnerName = body.signatureOwnerName;
     if (body.signatureOwnerTitle !== undefined) update.signatureOwnerTitle = body.signatureOwnerTitle;

@@ -1,6 +1,10 @@
 import jwt from "jsonwebtoken";
+import "dotenv/config";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-insecure-secret-change-me";
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET?.trim() || ["dev-insecure-secret-change-me", "your_jwt_secret_here"].includes(JWT_SECRET.trim())) {
+  throw new Error("Set JWT_SECRET to a private signing secret before starting the backend.");
+}
 
 // Verifies the "Authorization: Bearer <token>" header and attaches
 // req.userId / req.userEmail for downstream handlers.

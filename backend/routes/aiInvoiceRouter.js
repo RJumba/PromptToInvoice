@@ -1,6 +1,7 @@
 import express from "express";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { requireAuth } from "../middleware/requireAuth.js";
 
 dotenv.config();
 
@@ -182,7 +183,7 @@ function extractJsonObject(text) {
   return text.slice(firstBrace, lastBrace + 1);
 }
 
-aiInvoiceRouter.post("/generate", async (req, res) => {
+aiInvoiceRouter.post("/generate", requireAuth, async (req, res) => {
   try {
     if (!API_KEY) {
       return res.status(500).json({
