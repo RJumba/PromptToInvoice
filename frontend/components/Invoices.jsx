@@ -454,11 +454,14 @@ export default function InvoicesPage() {
             // Prefer server-side AI if available
             if (API_BASE) {
                 const token = await obtainToken();
+                if (!token) {
+                    throw new Error("Sign in to generate an invoice with AI.");
+                }
                 const aiRes = await fetch(`${API_BASE}/api/ai/generate`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                        Authorization: `Bearer ${token}`,
                     },
                     body: JSON.stringify({ prompt: rawText }),
                 });
@@ -517,7 +520,7 @@ export default function InvoicesPage() {
                             "Content-Type": "application/json",
                             Authorization: `Bearer ${tokenForCreate}`,
                         },
-                        body: JSON.stringify(aiInvoice.data),
+                        body: JSON.stringify(aiInvoice),
                     });
 
                     if (!createRes.ok) {

@@ -104,7 +104,7 @@ function currencyFmt(amount = 0, currency = "USD") {
 function computeTotals(items = [], taxPercent = 0) {
   const safe = Array.isArray(items) ? items.filter(Boolean) : [];
   const subtotal = safe.reduce(
-    (s, it) => s + Number(it.qty || 0) * Number(it.unitPrice || 0),
+    (s, it) => s + Number(it.qty || 0) * (Number(it.unitPrice) || 0),
     0
   );
   const tax = (subtotal * Number(taxPercent || 0)) / 100;
@@ -235,6 +235,7 @@ export default function CreateInvoice() {
   const [invoice, setInvoice] = useState(() => buildDefaultInvoice());
   const [items, setItems] = useState(invoice.items || []);
   const [loading, setLoading] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   // profile fetched from server
 
@@ -249,11 +250,11 @@ export default function CreateInvoice() {
   }
 
   function updateItem(idx, key, value) {
+    if (key === "unitPrice" && !/^\d*(?:\.\d*)?$/.test(value)) return;
     setItems((arr) => {
       const copy = arr.slice();
       const it = { ...(copy[idx] || {}) };
-      if (key === "description") it.description = value;
-      else it[key] = Number(value) || 0;
+      it[key] = key === "qty" ? Number(value) || 0 : value;
       copy[idx] = it;
       setInvoice((inv) => (inv ? { ...inv, items: copy } : inv));
       return copy;
@@ -642,7 +643,12 @@ export default function CreateInvoice() {
 
   /* ---------- Save invoice to backend (POST or PUT) using auth token ---------- */
   async function handleSave() {
-    if (!invoice) return;
+    if (!invoice || loading) return;
+    setSaveError("");
+    if (!items.some((item) => item?.description?.trim())) {
+      setSaveError("Add a description to at least one line item.");
+      return;
+    }
     setLoading(true);
 
     try {
@@ -656,7 +662,7 @@ export default function CreateInvoice() {
         fromPhone: invoice.fromPhone || "",
         fromTaxId: invoice.fromTaxId || invoice.fromGst || "", // Support legacy GST field
         client: invoice.client || {},
-        items: items || [],
+        items: items.map((item) => ({ ...item, unitPrice: Number(item.unitPrice) || 0 })),
         currency: invoice.currency || "USD",
         status: invoice.status || "draft",
         taxPercent: Number(invoice.taxPercent ?? 18),
@@ -686,10 +692,12 @@ export default function CreateInvoice() {
           : `${API_BASE}/api/invoices`;
       const method = isEditing && invoice.id ? "PUT" : "POST";
 
-      // try to obtain auth token; if present include Authorization
       const token = await obtainToken();
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
+      if (!token) throw new Error("Sign in again to save this invoice.");
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      };
 
       const res = await fetch(endpoint, {
         method,
@@ -697,17 +705,14 @@ export default function CreateInvoice() {
         body: JSON.stringify(prepared),
       });
 
-      // handle conflict (409) when user supplied invoiceNumber already exists
-      if (res.status === 409) {
-        const json = await res.json().catch(() => null);
-        const message = json?.message || "Invoice number already exists.";
-        // Let the user decide — do not auto-retry; they may want to pick a different number.
-        throw new Error(message);
-      }
-
       const json = await res.json().catch(() => null);
-      if (!res.ok) {
-        const msg = json?.message || `Save failed (${res.status})`;
+      if (!res.ok || !json?.success || !json?.data?._id) {
+        const msg = res.status === 401
+          ? "Your session expired. Sign in again to save this invoice."
+          : json?.message && !res.ok
+            ? json.message
+            : `The invoice API did not confirm the save (HTTP ${res.status}).`;
+        console.warn("Invoice save rejected", { method, status: res.status });
         throw new Error(msg);
       }
 
@@ -752,48 +757,9 @@ export default function CreateInvoice() {
       router.push("/app/invoices");
     } catch (err) {
       console.error("Failed to save invoice to server:", err);
-
-      // If it was a 409 conflict (duplicate invoice number provided by user), show message and let user fix.
-      if (
-        String(err?.message || "")
-          .toLowerCase()
-          .includes("invoice number")
-      ) {
-        alert(err.message || "Invoice number already exists. Choose another.");
-        setLoading(false);
-        return;
-      }
-
-      // fallback: save locally
-      try {
-        const all = getStoredInvoices();
-        const preparedLocal = {
-          ...invoice,
-          items,
-          subtotal: computeTotals(items, invoice.taxPercent).subtotal,
-          tax: computeTotals(items, invoice.taxPercent).tax,
-          total: computeTotals(items, invoice.taxPercent).total,
-        };
-        if (isEditing) {
-          const idx = all.findIndex(
-            (x) =>
-              x &&
-              (x.id === invoice.id ||
-                x._id === invoice.id ||
-                x.invoiceNumber === invoice.invoiceNumber)
-          );
-          if (idx >= 0) all[idx] = preparedLocal;
-          else all.unshift(preparedLocal);
-        } else {
-          all.unshift(preparedLocal);
-        }
-        saveStoredInvoices(all);
-        alert("Saved locally as fallback (server error).");
-        router.push("/app/invoices");
-      } catch (localErr) {
-        console.error("Local fallback failed:", localErr);
-        alert(err?.message || "Save failed. See console.");
-      }
+      setSaveError(err instanceof TypeError
+        ? "Could not reach the invoice API. Check the backend and your connection."
+        : err?.message || "Could not save the invoice.");
     } finally {
       setLoading(false);
     }
@@ -802,7 +768,7 @@ export default function CreateInvoice() {
   function handlePreview() {
     const prepared = {
       ...invoice,
-      items,
+      items: items.map((item) => ({ ...item, unitPrice: Number(item.unitPrice) || 0 })),
       subtotal: computeTotals(items, invoice.taxPercent).subtotal,
       tax: computeTotals(items, invoice.taxPercent).tax,
       total: computeTotals(items, invoice.taxPercent).total,
@@ -851,6 +817,11 @@ export default function CreateInvoice() {
           </button>
         </div>
       </div>
+      {saveError && (
+        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+          {saveError}
+        </p>
+      )}
       {/* Invoice Header Section */}
       <div className={createInvoiceStyles.cardContainer}>
         <div className={createInvoiceStyles.cardHeaderContainer}>
@@ -1178,7 +1149,7 @@ export default function CreateInvoice() {
             <div className={createInvoiceStyles.itemsListWrapper}>
               {items.map((it, idx) => {
                 const totalValue =
-                  Number(it?.qty || 0) * Number(it?.unitPrice || 0);
+                  Number(it?.qty || 0) * (Number(it?.unitPrice) || 0);
                 const totalLabel = currencyFmt(totalValue, invoice.currency);
 
                 return (

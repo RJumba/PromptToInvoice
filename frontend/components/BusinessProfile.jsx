@@ -45,6 +45,7 @@ const UploadIcon = ({ className = "w-5 h-5" }) => (
 function resolveImageUrl(url) {
   if (!url) return null;
   const s = String(url).trim();
+  if (!s || s === "null") return null;
 
   if (s.startsWith("blob:") || s.startsWith("data:")) return s;
 
@@ -157,15 +158,13 @@ const BusinessProfile = () => {
   function handleLocalFilePick(kind, file) {
     if (!file) return;
 
+    if (previews[kind]?.startsWith("blob:")) {
+      URL.revokeObjectURL(previews[kind]);
+    }
     const objUrl = URL.createObjectURL(file);
 
     setFiles((prev) => ({ ...prev, [kind]: file }));
     setPreviews((prev) => ({ ...prev, [kind]: objUrl }));
-
-    updateMeta(
-      kind === "logo" ? "logoUrl" : kind === "stamp" ? "stampUrl" : "signatureUrl",
-      objUrl
-    );
   }
 
   function removeLocalFile(kind) {
@@ -184,6 +183,7 @@ const BusinessProfile = () => {
 
   async function handleSave(e) {
     e?.preventDefault();
+    if (saving) return;
     setSaving(true);
 
     try {
@@ -196,14 +196,16 @@ const BusinessProfile = () => {
       const fd = new FormData();
 
       Object.entries(meta).forEach(([key, value]) => {
-        if (value !== null && value !== undefined) {
+        if (["logoUrl", "stampUrl", "signatureUrl"].includes(key)) {
+          fd.append(key, value || "");
+        } else if (value !== null && value !== undefined) {
           fd.append(key, value);
         }
       });
 
-      if (files.logo) fd.append("logo", files.logo);
-      if (files.stamp) fd.append("stamp", files.stamp);
-      if (files.signature) fd.append("signature", files.signature);
+      if (files.logo) fd.append("logoName", files.logo);
+      if (files.stamp) fd.append("stampName", files.stamp);
+      if (files.signature) fd.append("signatureNameMeta", files.signature);
 
       const url = meta.profileId
         ? `${API_BASE}/api/businessProfile/${meta.profileId}`
@@ -219,12 +221,10 @@ const BusinessProfile = () => {
         body: fd,
       });
 
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        throw new Error(text || "Save failed");
-      }
-
       const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.data) {
+        throw new Error(json?.message || `Could not save the business profile (HTTP ${res.status}).`);
+      }
       const saved = json?.data;
 
       if (saved) {
@@ -234,9 +234,9 @@ const BusinessProfile = () => {
           address: saved.address ?? meta.address,
           phone: saved.phone ?? meta.phone,
           taxId: saved.taxId ?? saved.gst ?? meta.taxId, // Support legacy GST field
-          logoUrl: saved.logoUrl ?? meta.logoUrl,
-          stampUrl: saved.stampUrl ?? meta.stampUrl,
-          signatureUrl: saved.signatureUrl ?? meta.signatureUrl,
+          logoUrl: saved.logoUrl ?? null,
+          stampUrl: saved.stampUrl ?? null,
+          signatureUrl: saved.signatureUrl ?? null,
           signatureOwnerName: saved.signatureOwnerName ?? meta.signatureOwnerName,
           signatureOwnerTitle: saved.signatureOwnerTitle ?? meta.signatureOwnerTitle,
           defaultTaxPercent: saved.defaultTaxPercent ?? meta.defaultTaxPercent,
@@ -245,6 +245,10 @@ const BusinessProfile = () => {
         };
 
         setMeta(updatedMeta);
+        Object.values(previews).forEach((src) => {
+          if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
+        });
+        setFiles({ logo: null, stamp: null, signature: null });
         setPreviews({
           logo: resolveImageUrl(updatedMeta.logoUrl),
           stamp: resolveImageUrl(updatedMeta.stampUrl),
@@ -710,7 +714,6 @@ const BusinessProfile = () => {
             <div className={businessProfileStyles.actionButtonGroup}>
               <button
                 type="submit"
-                onClick={handleSave}
                 disabled={saving}
                 className={businessProfileStyles.saveButton}
               >

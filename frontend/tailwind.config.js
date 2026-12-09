@@ -98,19 +98,4 @@ module.exports = {
       },
     },
   },
-
-  plugins: [
-    (() => {
-      try {
-        return require('core-ui-validator')({
-        });
-      } catch (err) {
-        console.warn(
-          '[tailwind] core-ui-validator not installed; skipping plugin.',
-          err && err.message ? err.message : err
-        );
-        return null;
-      }
-    })(),
-  ].filter(Boolean),
 };

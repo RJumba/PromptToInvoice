@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { appShellStyles } from '@/assets/dummyStyles';
@@ -12,6 +12,8 @@ const AppShell = ({ children }) => {
   const { signOut, user } = useAuth();
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileMenuButtonRef = useRef(null);
+  const mobileCloseButtonRef = useRef(null);
 
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -29,6 +31,7 @@ const AppShell = ({ children }) => {
     const checkScreenSize = () => {
       setIsMobile(window.innerWidth < 1024);
       if (window.innerWidth < 1024) setCollapsed(false);
+      else setMobileOpen(false);
     };
     checkScreenSize();
     window.addEventListener("resize", checkScreenSize);
@@ -43,9 +46,19 @@ const AppShell = ({ children }) => {
 
   // Lock body scroll when mobile drawer is open
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const menuButton = mobileMenuButtonRef.current;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    mobileCloseButtonRef.current?.focus();
+    document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+      menuButton?.focus();
     };
   }, [mobileOpen]);
 
@@ -263,8 +276,8 @@ const AppShell = ({ children }) => {
             </div>
           </div>
         </aside>
-        {/* mobile view */}
-        <div className={appShellStyles.mobileOverlay}>
+        {mobileOpen && (
+        <div id="mobile-navigation" className={appShellStyles.mobileOverlay}>
           <div
             className={appShellStyles.mobileBackdrop}
             onClick={() => setMobileOpen(false)}
@@ -278,7 +291,8 @@ const AppShell = ({ children }) => {
                   PromptToInvoice
                 </span>
               </Link>
-              <button onClick={() => setMobileOpen(false)} className={appShellStyles.mobileCloseButton}
+              <button type="button" ref={mobileCloseButtonRef} aria-label="Close navigation"
+                onClick={() => setMobileOpen(false)} className={appShellStyles.mobileCloseButton}
               >
                 <svg
                   className={appShellStyles.mobileCloseIcon}
@@ -350,9 +364,9 @@ const AppShell = ({ children }) => {
             </div>
           </div>
         </div>
-        {/* )} */}
+        )}
         {/* Main Content  Navbar*/}
-        <div className='flex-1 min-w-0' style={{
+        <div inert={mobileOpen} className='flex-1 min-w-0' style={{
           position: "relative",
           zIndex: "20",
         }}>
@@ -362,7 +376,9 @@ const AppShell = ({ children }) => {
           >
             <div className={appShellStyles.headerTopSection}>
               <div className={appShellStyles.headerContent}>
-                <button onClick={() => setMobileOpen(true)} className={appShellStyles.mobileMenuButton}>
+                <button type="button" ref={mobileMenuButtonRef} aria-label="Open navigation"
+                  aria-expanded={mobileOpen} aria-controls={mobileOpen ? "mobile-navigation" : undefined}
+                  onClick={() => setMobileOpen(true)} className={appShellStyles.mobileMenuButton}>
                   <svg
                     className={appShellStyles.mobileMenuIcon}
                     viewBox="0 0 24 24"

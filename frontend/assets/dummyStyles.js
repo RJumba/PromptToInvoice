@@ -322,13 +322,13 @@ export const appShellStyles = {
   
   // Mobile Sidebar
   mobileOverlay: "lg:hidden fixed inset-0 z-50",
-  mobileBackdrop: "absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300",
-  mobileSidebar: "absolute inset-y-0 left-0 w-80 bg-white/90 backdrop-blur-xl border-r border-gray-200/60 p-6 overflow-auto transform transition-transform duration-300",
-  mobileHeader: "mb-8 flex items-center justify-between",
+  mobileBackdrop: "absolute inset-0 bg-black/40",
+  mobileSidebar: "absolute inset-y-0 left-0 w-80 max-w-[85vw] bg-white border-r border-gray-200/60 p-4 xs:p-6 overflow-y-auto",
+  mobileHeader: "mb-8 flex items-center justify-between gap-2",
   mobileLogoLink: "inline-flex items-center",
   mobileLogoImage: "h-10 w-10 object-contain",
-  mobileLogoText: "font-bold text-xl ml-3 bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent",
-  mobileCloseButton: "p-2 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-white transition-all duration-300",
+  mobileLogoText: "font-bold text-sm xs:text-xl ml-2 bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent",
+  mobileCloseButton: "inline-grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-white transition-all duration-300",
   mobileCloseIcon: "w-5 h-5 text-gray-600",
   mobileNav: "space-y-2",
   mobileNavLink: "flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all duration-300",
@@ -466,7 +466,7 @@ export const invoicesStyles = {
   headerContainer: "flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4",
   headerTitle: "text-3xl lg:text-4xl font-bold text-gray-900 tracking-tight",
   headerSubtitle: "mt-2 text-lg text-gray-600 max-w-3xl",
-  headerActions: "flex items-center gap-3",
+  headerActions: "flex flex-wrap items-center gap-3",
   aiButton: "inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 font-medium shadow-sm group",
   createButton: "inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold hover:from-blue-700 hover:to-indigo-700 transform hover:scale-105 transition-all duration-200 shadow-lg",
   
